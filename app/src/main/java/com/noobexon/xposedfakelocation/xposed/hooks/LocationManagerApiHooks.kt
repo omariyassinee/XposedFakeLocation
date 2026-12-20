@@ -17,7 +17,8 @@ import io.github.libxposed.api.XposedInterface
  */
 class LocationManagerApiHooks(
     private val module: XposedInterface,
-    private val classLoader: ClassLoader
+    private val classLoader: ClassLoader,
+    private val packageName: String = ""
 ) {
     private val tag = "[LocationManagerApiHooks]"
 
@@ -46,9 +47,9 @@ class LocationManagerApiHooks(
                 module.log(Log.INFO, tag, "Leaving method getLastKnownLocation(provider)")
                 module.log(Log.INFO, tag, "\tRequested data from: $provider")
                 module.log(Log.INFO, tag, "\tOriginal location: $original")
-                if (PreferencesUtil.getIsPlaying() == true) {
-                    LocationUtil.updateLocation()
-                    val fakeLocation = LocationUtil.createFakeLocation(provider = provider)
+                val locked = PreferencesUtil.getLockedLocationForPackage(packageName)
+                if (locked != null || PreferencesUtil.getIsPlaying() == true) {
+                    val fakeLocation = LocationUtil.createFakeLocationForOverride(locked, provider = provider)
                     module.log(Log.INFO, tag, "\tModified location: $fakeLocation")
                     fakeLocation
                 } else {

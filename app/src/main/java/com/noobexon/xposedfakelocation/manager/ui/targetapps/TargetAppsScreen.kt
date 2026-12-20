@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,8 +27,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -42,6 +48,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -77,6 +84,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.noobexon.xposedfakelocation.R
+import com.noobexon.xposedfakelocation.data.model.FavoriteLocation
+import com.noobexon.xposedfakelocation.data.model.LastClickedLocation
+import com.noobexon.xposedfakelocation.data.model.LockedLocation
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -131,6 +142,8 @@ fun TargetAppsScreen(
         onSetShowUserApps = viewModel::setShowUserApps,
         onSetShowSystemApps = viewModel::setShowSystemApps,
         onSetShowWorkApps = viewModel::setShowWorkApps,
+        onLockLocation = viewModel::lockAppLocation,
+        onUnlockLocation = viewModel::unlockAppLocation,
     )
 }
 
@@ -166,9 +179,12 @@ private fun TargetAppsContent(
     onSetShowUserApps: (Boolean) -> Unit,
     onSetShowSystemApps: (Boolean) -> Unit,
     onSetShowWorkApps: (Boolean) -> Unit,
+    onLockLocation: (String, LockedLocation) -> Unit,
+    onUnlockLocation: (String) -> Unit,
 ) {
     var searchActive by remember { mutableStateOf(false) }
     var filterExpanded by remember { mutableStateOf(false) }
+    var lockDialogApp by remember { mutableStateOf<TargetAppItem?>(null) }
     val focusManager = LocalFocusManager.current
 
     val listState = rememberLazyListState()
@@ -400,7 +416,8 @@ private fun TargetAppsContent(
                                         TargetAppRow(
                                             app = app,
                                             onToggle = { onToggle(app.packageName) },
-                                            onRelaunch = { onRelaunch(app.packageName) }
+                                            onRelaunch = { onRelaunch(app.packageName) },
+                                            onLockClick = { lockDialogApp = app }
                                         )
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                                     }
@@ -412,7 +429,185 @@ private fun TargetAppsContent(
             }
         }
     }
+
+    lockDialogApp?.let { targetApp ->
+        LockLocationDialog(
+            app = targetApp,
+            currentMapLocation = uiState.currentMapLocation,
+            favorites = uiState.favorites,
+            onDismiss = { lockDialogApp = null },
+            onSelectLocation = { locked ->
+                onLockLocation(targetApp.packageName, locked)
+                lockDialogApp = null
+            },
+            onUnlock = {
+                onUnlockLocation(targetApp.packageName)
+                lockDialogApp = null
+            }
+        )
+    }
 }
+
+@Composable
+private fun LockLocationDialog(
+    app: TargetAppItem,
+    currentMapLocation: LastClickedLocation?,
+    favorites: List<FavoriteLocation>,
+    onDismiss: () -> Unit,
+    onSelectLocation: (LockedLocation) -> Unit,
+    onUnlock: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(text = stringResource(R.string.target_apps_lock_dialog_title))
+                Text(
+                    text = app.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                val mapLoc = currentMapLocation
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = mapLoc != null) {
+                            if (mapLoc != null) {
+                                onSelectLocation(
+                                    LockedLocation(
+                                        latitude = mapLoc.latitude,
+                                        longitude = mapLoc.longitude,
+                                        label = ""
+                                    )
+                                )
+                            }
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MyLocation,
+                            contentDescription = null,
+                            tint = if (mapLoc != null) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.target_apps_lock_current_pin),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = if (mapLoc != null) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                }
+                            )
+                            Text(
+                                text = if (mapLoc != null) {
+                                    formatCoords(mapLoc.latitude, mapLoc.longitude)
+                                } else {
+                                    stringResource(R.string.target_apps_lock_no_pin)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                if (favorites.isNotEmpty()) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                    Text(
+                        text = stringResource(R.string.target_apps_lock_favorites_header),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 240.dp)
+                    ) {
+                        items(favorites, key = { "${it.name}:${it.latitude}:${it.longitude}" }) { fav ->
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onSelectLocation(
+                                            LockedLocation(
+                                                latitude = fav.latitude,
+                                                longitude = fav.longitude,
+                                                label = fav.name
+                                            )
+                                        )
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Place,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = fav.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = formatCoords(fav.latitude, fav.longitude),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (app.lockedLocation != null) {
+                TextButton(onClick = onUnlock) {
+                    Text(
+                        text = stringResource(R.string.target_apps_lock_unlock),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(android.R.string.cancel))
+            }
+        }
+    )
+}
+
+private fun formatCoords(lat: Double, lon: Double): String =
+    String.format(Locale.US, "%.5f, %.5f", lat, lon)
 
 /**
  * A single row in the target-apps list.
@@ -429,7 +624,8 @@ private fun TargetAppsContent(
 private fun TargetAppRow(
     app: TargetAppItem,
     onToggle: () -> Unit,
-    onRelaunch: () -> Unit
+    onRelaunch: () -> Unit,
+    onLockClick: () -> Unit
 ) {
     Surface(
         modifier = Modifier
@@ -463,6 +659,28 @@ private fun TargetAppRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+                app.lockedLocation?.let { locked ->
+                    val display = locked.label.ifBlank { formatCoords(locked.latitude, locked.longitude) }
+                    Text(
+                        text = stringResource(R.string.target_apps_locked_subtitle, display),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            IconButton(onClick = onLockClick) {
+                Icon(
+                    imageVector = if (app.lockedLocation != null) Icons.Default.Lock else Icons.Default.LockOpen,
+                    contentDescription = stringResource(R.string.target_apps_lock_cd, app.label),
+                    tint = if (app.lockedLocation != null) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    }
                 )
             }
 

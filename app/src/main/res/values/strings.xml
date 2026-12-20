@@ -249,6 +249,13 @@
     <string name="target_apps_relaunching">Relaunching %1$s…</string>
     <string name="target_apps_relaunch_failed">Couldn\'t relaunch %1$s. Is root granted?</string>
     <string name="target_apps_root_required">Relaunching a target app requires XposedFakeLocation to have root access. Please grant it in your root manager.</string>
+    <string name="target_apps_lock_cd">Lock location for %1$s</string>
+    <string name="target_apps_locked_subtitle">Locked: %1$s</string>
+    <string name="target_apps_lock_dialog_title">Lock location</string>
+    <string name="target_apps_lock_current_pin">Use current map pin</string>
+    <string name="target_apps_lock_no_pin">No map pin selected</string>
+    <string name="target_apps_lock_favorites_header">Favorites</string>
+    <string name="target_apps_lock_unlock">Unlock</string>
 
     <string name="permissions_activity_error">Error: Unable to access activity.</string>
     <string name="permissions_required">Permissions are required to use this app</string>

@@ -107,13 +107,13 @@ class PhoneServicesHooks(
         return null
     }
 
-    // Name-based attribution: only spoof while playing and when a target package can be read off
-    // the call arguments. Telephony calls carry the caller package as a plain String argument.
+    // Name-based attribution: spoof when any caller package has a locked location, or while global
+    // spoofing is playing and a target package can be read off the call arguments.
     private fun shouldSpoofArgs(args: List<Any?>?): Boolean {
+        val packages = args?.asSequence()?.mapNotNull(::extractPackageName)?.toList().orEmpty()
+        if (packages.any { PreferencesUtil.getLockedLocationForPackage(it) != null }) return true
         if (PreferencesUtil.getIsPlaying() != true) return false
-        return args?.asSequence()
-            ?.mapNotNull(::extractPackageName)
-            ?.any { shouldSpoofPackage(it) } == true
+        return packages.any { shouldSpoofPackage(it) }
     }
 
     // Name-based scope attribution for the system-level hooks: spoofs either every non-manager

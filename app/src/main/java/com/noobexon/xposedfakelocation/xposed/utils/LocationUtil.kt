@@ -13,6 +13,7 @@ import com.noobexon.xposedfakelocation.data.DEFAULT_SPEED
 import com.noobexon.xposedfakelocation.data.DEFAULT_SPEED_ACCURACY
 import com.noobexon.xposedfakelocation.data.DEFAULT_VERTICAL_ACCURACY
 import com.noobexon.xposedfakelocation.data.GeoMath
+import com.noobexon.xposedfakelocation.data.model.LockedLocation
 import com.noobexon.xposedfakelocation.xposed.hooks.JoystickHookPolicy
 import com.noobexon.xposedfakelocation.xposed.utils.LocationUtil.attemptHideMockProvider
 import com.noobexon.xposedfakelocation.xposed.utils.LocationUtil.createFakeLocation
@@ -172,15 +173,34 @@ object LocationUtil {
      * consistent snapshot even when called from a different thread.
      */
     @Synchronized
-    fun updateLocation() {
+    fun createFakeLocationForOverride(
+        overrideLocation: LockedLocation? = null,
+        originalLocation: Location? = null,
+        provider: String = LocationManager.GPS_PROVIDER
+    ): Location {
+        updateLocation(overrideLocation)
+        return createFakeLocation(originalLocation, provider)
+    }
+
+    @Synchronized
+    fun updateLocation(overrideLocation: LockedLocation? = null) {
         runCatching {
-            val location = PreferencesUtil.getLastClickedLocation() ?: run {
-                log("Last clicked location is null")
-                return
+            val baseLat: Double
+            val baseLon: Double
+            if (overrideLocation != null) {
+                baseLat = overrideLocation.latitude
+                baseLon = overrideLocation.longitude
+            } else {
+                val location = PreferencesUtil.getLastClickedLocation() ?: run {
+                    log("Last clicked location is null")
+                    return
+                }
+                baseLat = location.latitude
+                baseLon = location.longitude
             }
 
             val motion = JoystickHookPolicy.resolveMotion(
-                joystick = JoystickHookPolicy.activeState(PreferencesUtil.getJoystickState(), System.currentTimeMillis()),
+                joystick = if (overrideLocation != null) null else JoystickHookPolicy.activeState(PreferencesUtil.getJoystickState(), System.currentTimeMillis()),
                 useRandomize = PreferencesUtil.getUseRandomize() == true,
                 useSpeed = PreferencesUtil.getUseSpeed() == true,
                 speed = PreferencesUtil.getSpeed() ?: DEFAULT_SPEED,
@@ -190,12 +210,12 @@ object LocationUtil {
 
             if (motion.randomize) {
                 val randomizationRadius = PreferencesUtil.getRandomizeRadius() ?: DEFAULT_RANDOMIZE_RADIUS
-                val (randomLat, randomLon) = getRandomLocation(location.latitude, location.longitude, randomizationRadius)
+                val (randomLat, randomLon) = getRandomLocation(baseLat, baseLon, randomizationRadius)
                 latitude = randomLat
                 longitude = randomLon
             } else {
-                latitude = location.latitude
-                longitude = location.longitude
+                latitude = baseLat
+                longitude = baseLon
             }
 
             if (PreferencesUtil.getUseAccuracy() == true) {

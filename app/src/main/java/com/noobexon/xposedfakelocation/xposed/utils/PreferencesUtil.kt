@@ -32,6 +32,7 @@ import com.noobexon.xposedfakelocation.data.KEY_SPEED
 import com.noobexon.xposedfakelocation.data.KEY_SPEED_ACCURACY
 import com.noobexon.xposedfakelocation.data.KEY_SPOOF_ALL_APPS
 import com.noobexon.xposedfakelocation.data.KEY_TARGET_APPS
+import com.noobexon.xposedfakelocation.data.KEY_APP_LOCATION_OVERRIDES
 import com.noobexon.xposedfakelocation.data.KEY_USE_ACCURACY
 import com.noobexon.xposedfakelocation.data.KEY_USE_ALTITUDE
 import com.noobexon.xposedfakelocation.data.KEY_USE_MEAN_SEA_LEVEL
@@ -49,6 +50,7 @@ import com.noobexon.xposedfakelocation.data.MAX_WIFI_RSSI
 import com.noobexon.xposedfakelocation.data.MIN_WIFI_RSSI
 import com.noobexon.xposedfakelocation.data.model.JoystickState
 import com.noobexon.xposedfakelocation.data.model.LastClickedLocation
+import com.noobexon.xposedfakelocation.data.model.LockedLocation
 import com.noobexon.xposedfakelocation.data.normalizeWifiSsid
 import com.noobexon.xposedfakelocation.xposed.utils.PreferencesUtil.gson
 import com.noobexon.xposedfakelocation.xposed.utils.PreferencesUtil.init
@@ -147,6 +149,23 @@ object PreferencesUtil {
             gson.fromJson<List<String>?>(json, type)?.toSet() ?: emptySet()
         }.onFailure { log("Error parsing $KEY_TARGET_APPS JSON: ${it.message}", Log.ERROR) }
             .getOrDefault(emptySet())
+    }
+
+    fun getAppLocationOverrides(): Map<String, LockedLocation> {
+        val prefs = preferences ?: return emptyMap()
+        val json = prefs.getString(KEY_APP_LOCATION_OVERRIDES, null) ?: return emptyMap()
+        return runCatching {
+            val type = object : TypeToken<Map<String, LockedLocation>>() {}.type
+            gson.fromJson<Map<String, LockedLocation>?>(json, type)
+                ?.filterKeys { it.isNotBlank() }
+                ?: emptyMap()
+        }.onFailure { log("Error parsing $KEY_APP_LOCATION_OVERRIDES JSON: ${it.message}", Log.ERROR) }
+            .getOrDefault(emptyMap())
+    }
+
+    fun getLockedLocationForPackage(packageName: String?): LockedLocation? {
+        if (packageName.isNullOrBlank()) return null
+        return getAppLocationOverrides()[packageName]
     }
 
     /**

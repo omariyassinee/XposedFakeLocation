@@ -78,6 +78,7 @@ import com.noobexon.xposedfakelocation.data.KEY_ROUTING_SERVER_URL
 import com.noobexon.xposedfakelocation.data.KEY_SPEED
 import com.noobexon.xposedfakelocation.data.KEY_SPEED_ACCURACY
 import com.noobexon.xposedfakelocation.data.KEY_TARGET_APPS
+import com.noobexon.xposedfakelocation.data.KEY_APP_LOCATION_OVERRIDES
 import com.noobexon.xposedfakelocation.data.KEY_THEME_OPTION
 import com.noobexon.xposedfakelocation.data.KEY_USE_ACCURACY
 import com.noobexon.xposedfakelocation.data.KEY_USE_ALTITUDE
@@ -102,6 +103,7 @@ import com.noobexon.xposedfakelocation.data.model.JoystickPreset
 import com.noobexon.xposedfakelocation.data.model.JoystickSettings
 import com.noobexon.xposedfakelocation.data.model.JoystickState
 import com.noobexon.xposedfakelocation.data.model.LastClickedLocation
+import com.noobexon.xposedfakelocation.data.model.LockedLocation
 import com.noobexon.xposedfakelocation.data.model.MapMode
 import com.noobexon.xposedfakelocation.data.model.MapRenderer
 import com.noobexon.xposedfakelocation.data.model.Route
@@ -431,6 +433,40 @@ class PreferencesRepository(context: Context) {
     }
 
     fun getTargetApps(): Set<String> = parseTargetApps(remotePrefs()?.getString(KEY_TARGET_APPS, null))
+
+    // region Per-App Locked Locations (remote)
+    fun getAppLocationOverridesFlow(): Flow<Map<String, LockedLocation>> =
+        remoteFlow(KEY_APP_LOCATION_OVERRIDES, emptyMap()) {
+            parseAppLocationOverrides(it.getString(KEY_APP_LOCATION_OVERRIDES, null))
+        }
+
+    fun getAppLocationOverrides(): Map<String, LockedLocation> =
+        parseAppLocationOverrides(remotePrefs()?.getString(KEY_APP_LOCATION_OVERRIDES, null))
+
+    suspend fun saveAppLocationOverride(packageName: String, location: LockedLocation) {
+        if (packageName.isBlank()) return
+        val updated = getAppLocationOverrides().toMutableMap()
+        updated[packageName] = location
+        editRemote { putString(KEY_APP_LOCATION_OVERRIDES, gson.toJson(updated)) }
+    }
+
+    suspend fun removeAppLocationOverride(packageName: String) {
+        val updated = getAppLocationOverrides().toMutableMap()
+        if (updated.remove(packageName) != null) {
+            editRemote { putString(KEY_APP_LOCATION_OVERRIDES, gson.toJson(updated)) }
+        }
+    }
+
+    private fun parseAppLocationOverrides(json: String?): Map<String, LockedLocation> {
+        if (json.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val type = object : TypeToken<Map<String, LockedLocation>>() {}.type
+            gson.fromJson<Map<String, LockedLocation>?>(json, type)
+                ?.filterKeys { it.isNotBlank() }
+                ?: emptyMap()
+        }.getOrDefault(emptyMap())
+    }
+    // endregion
 
     private fun parseTargetApps(json: String?): Set<String> {
         if (json.isNullOrBlank()) return emptySet()

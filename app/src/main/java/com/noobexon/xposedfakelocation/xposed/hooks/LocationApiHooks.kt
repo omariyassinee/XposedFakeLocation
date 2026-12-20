@@ -16,7 +16,11 @@ import io.github.libxposed.api.XposedInterface
  *
  * MSL altitude hooks are only installed on API 34+ ([Build.VERSION_CODES.UPSIDE_DOWN_CAKE]).
  */
-class LocationApiHooks(private val module: XposedInterface, private val classLoader: ClassLoader) {
+class LocationApiHooks(
+    private val module: XposedInterface,
+    private val classLoader: ClassLoader,
+    private val packageName: String = ""
+) {
     private val tag = "[LocationApiHooks]"
 
     /** Installs all `android.location.Location` getter hooks. */
@@ -73,9 +77,11 @@ class LocationApiHooks(private val module: XposedInterface, private val classLoa
     ) {
         module.hook(getDeclaredMethod(methodName)).intercept { chain ->
             val original = chain.proceed()
-            LocationUtil.updateLocation()
+            val locked = PreferencesUtil.getLockedLocationForPackage(packageName)
+            val active = locked != null || PreferencesUtil.getIsPlaying() == true
+            LocationUtil.updateLocation(locked)
             module.log(Log.INFO, tag, "Leaving $methodName\n\tOriginal: $original")
-            if (PreferencesUtil.getIsPlaying() == true && enabled()) {
+            if (active && enabled()) {
                 val value = spoofed()
                 module.log(Log.INFO, tag, "\tModified to: $value")
                 value

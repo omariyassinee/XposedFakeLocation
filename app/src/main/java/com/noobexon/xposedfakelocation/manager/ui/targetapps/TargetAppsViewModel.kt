@@ -11,6 +11,9 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.noobexon.xposedfakelocation.data.MANAGER_APP_PACKAGE_NAME
+import com.noobexon.xposedfakelocation.data.model.FavoriteLocation
+import com.noobexon.xposedfakelocation.data.model.LastClickedLocation
+import com.noobexon.xposedfakelocation.data.model.LockedLocation
 import com.noobexon.xposedfakelocation.data.repository.PreferencesRepository
 import com.noobexon.xposedfakelocation.manager.App
 import io.github.libxposed.service.XposedService
@@ -50,7 +53,8 @@ data class TargetAppItem(
     val userId: Int = 0,
     val isSelected: Boolean = false,
     val isPending: Boolean = false,
-    val isRelaunching: Boolean = false
+    val isRelaunching: Boolean = false,
+    val lockedLocation: LockedLocation? = null
 )
 
 /**
@@ -91,7 +95,10 @@ data class TargetAppsUiState(
     val showWorkApps: Boolean = false,
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
-    val isModuleActive: Boolean = true
+    val isModuleActive: Boolean = true,
+    val lockedLocations: Map<String, LockedLocation> = emptyMap(),
+    val favorites: List<FavoriteLocation> = emptyList(),
+    val currentMapLocation: LastClickedLocation? = null
 )
 
 /** One-shot messages surfaced to the UI as snackbars. */
@@ -158,7 +165,8 @@ internal fun TargetAppsUiState.recompute(): TargetAppsUiState {
             app.copy(
                 isSelected = selectedPackages.contains(app.packageName),
                 isPending = pendingPackages.contains(app.packageName),
-                isRelaunching = relaunchingPackages.contains(app.packageName)
+                isRelaunching = relaunchingPackages.contains(app.packageName),
+                lockedLocation = lockedLocations[app.packageName]
             )
         }
     )
@@ -185,6 +193,45 @@ class TargetAppsViewModel(application: Application) : AndroidViewModel(applicati
     init {
         loadInstalledApps()
         observeService()
+        observeLockedLocations()
+        observeFavorites()
+        observeCurrentMapLocation()
+    }
+
+    private fun observeLockedLocations() {
+        viewModelScope.launch {
+            preferencesRepository.getAppLocationOverridesFlow().collectLatest { overrides ->
+                _uiState.update { it.copy(lockedLocations = overrides).recompute() }
+            }
+        }
+    }
+
+    private fun observeFavorites() {
+        viewModelScope.launch {
+            preferencesRepository.getFavoritesFlow().collectLatest { favorites ->
+                _uiState.update { it.copy(favorites = favorites) }
+            }
+        }
+    }
+
+    private fun observeCurrentMapLocation() {
+        viewModelScope.launch {
+            preferencesRepository.getLastClickedLocationFlow().collectLatest { location ->
+                _uiState.update { it.copy(currentMapLocation = location) }
+            }
+        }
+    }
+
+    fun lockAppLocation(packageName: String, location: LockedLocation) {
+        viewModelScope.launch {
+            preferencesRepository.saveAppLocationOverride(packageName, location)
+        }
+    }
+
+    fun unlockAppLocation(packageName: String) {
+        viewModelScope.launch {
+            preferencesRepository.removeAppLocationOverride(packageName)
+        }
     }
 
     /** Updates [TargetAppsUiState.searchQuery] and recomputes [TargetAppsUiState.filteredApps]. */

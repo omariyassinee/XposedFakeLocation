@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Parcelable
 import android.util.Log
 import com.noobexon.xposedfakelocation.data.MANAGER_APP_PACKAGE_NAME
+import com.noobexon.xposedfakelocation.data.model.LockedLocation
 import com.noobexon.xposedfakelocation.xposed.utils.LocationUtil
 import com.noobexon.xposedfakelocation.xposed.utils.PreferencesUtil
 import dalvik.system.PathClassLoader
@@ -44,11 +45,11 @@ class SystemServicesHooks(
 
         hookAll(serviceClass, "getLastLocation") { chain ->
             val result = chain.proceed()
-            if (shouldSpoofArgs(chain.args)) {
+            val match = resolveSpoofTargetFromArgs(chain.args)
+            if (match != null) {
                 val original = result as? Location
-                module.log(Log.INFO, tag, "Replaced getLastLocation result.")
-                LocationUtil.updateLocation()
-                LocationUtil.createFakeLocation(original)
+                module.log(Log.INFO, tag, "Replaced getLastLocation result for ${match.packageName}.")
+                LocationUtil.createFakeLocationForOverride(match.lockedLocation, original)
             } else {
                 result
             }
@@ -97,19 +98,14 @@ class SystemServicesHooks(
     }
 
     private fun interceptAcceptLocationChange(chain: Chain): Any? {
-        if (PreferencesUtil.getIsPlaying() != true) return chain.proceed()
         // This runs while the framework holds mMultiplexerLock, so attribute with a single identity
         // lookup instead of walking the registration's object graph.
-        val spoofedPackage = registrationPackageName(chain.thisObject)
-            ?.takeIf { shouldSpoofPackage(it) }
-            ?: return chain.proceed()
+        val pkg = registrationPackageName(chain.thisObject) ?: return chain.proceed()
+        val match = resolveSpoofTarget(pkg) ?: return chain.proceed()
 
-        // Unlike the app-side hooks, nothing here refreshes the spoof state per call, so do it
-        // before building the fake; otherwise the fields keep their 0.0 defaults.
-        LocationUtil.updateLocation()
-        val spoofedResult = createFakeLocationResult(chain.args.firstOrNull())
+        val spoofedResult = createFakeLocationResult(chain.args.firstOrNull(), match.lockedLocation)
             ?: return chain.proceed()
-        module.log(Log.INFO, tag, "Replaced provider location for $spoofedPackage.")
+        module.log(Log.INFO, tag, "Replaced provider location for ${match.packageName}.")
         return chain.proceed(arrayOf<Any?>(spoofedResult))
     }
 
@@ -120,13 +116,13 @@ class SystemServicesHooks(
 
     // The reported LocationResult instance is shared by every registration of the provider, so the
     // spoofed copy is built from scratch instead of being written into place.
-    private fun createFakeLocationResult(locationResult: Any?): Any? {
+    private fun createFakeLocationResult(locationResult: Any?, lockedLocation: LockedLocation? = null): Any? {
         val originalLocations = locationResult?.let { result ->
             findField(result.javaClass, "mLocations")?.get(result)
         } as? List<*> ?: return null
         val original = originalLocations.firstOrNull() as? Location ?: return null
 
-        val fake = LocationUtil.createFakeLocation(original)
+        val fake = LocationUtil.createFakeLocationForOverride(lockedLocation, original)
         return runCatching {
             locationResult.javaClass.getMethod("wrap", List::class.java).invoke(null, listOf(fake))
         }.onFailure {
@@ -200,9 +196,10 @@ class SystemServicesHooks(
     }
 
     private fun interceptCallLocationChanged(chain: Chain): Any? {
-        if (PreferencesUtil.getIsPlaying() != true) return chain.proceed()
         // The Receiver itself carries the caller package, so attribute by inspecting `thisObject`.
-        if (collectPackageNames(chain.thisObject).none { shouldSpoofPackage(it) }) return chain.proceed()
+        val match = collectPackageNames(chain.thisObject)
+            .firstNotNullOfOrNull(::resolveSpoofTarget)
+            ?: return chain.proceed()
 
         val args = chain.args
         val locationArgIndex = args.indexOfFirst { it is Location }
@@ -210,10 +207,39 @@ class SystemServicesHooks(
 
         val original = args[locationArgIndex] as? Location
         val newArgs = args.toTypedArray()
-        LocationUtil.updateLocation()
-        newArgs[locationArgIndex] = LocationUtil.createFakeLocation(original)
-        module.log(Log.INFO, tag, "Replaced Receiver.callLocationChangedLocked argument.")
+        newArgs[locationArgIndex] = LocationUtil.createFakeLocationForOverride(match.lockedLocation, original)
+        module.log(Log.INFO, tag, "Replaced Receiver.callLocationChangedLocked argument for ${match.packageName}.")
         return chain.proceed(newArgs)
+    }
+
+    private data class SpoofTargetMatch(
+        val packageName: String,
+        val lockedLocation: LockedLocation?
+    )
+
+    private fun resolveSpoofTarget(packageName: String?): SpoofTargetMatch? {
+        if (packageName.isNullOrBlank() || packageName == MANAGER_APP_PACKAGE_NAME) return null
+        val locked = PreferencesUtil.getLockedLocationForPackage(packageName)
+        if (locked != null) return SpoofTargetMatch(packageName, locked)
+        if (PreferencesUtil.getIsPlaying() != true) return null
+        return if (shouldSpoofPackage(packageName)) SpoofTargetMatch(packageName, null) else null
+    }
+
+    private fun resolveSpoofTargetFromArgs(args: List<Any?>?): SpoofTargetMatch? {
+        val packages = args?.asSequence()
+            ?.flatMap { collectPackageNames(it).asSequence() }
+            ?.distinct()
+            ?.toList()
+            .orEmpty()
+        // Prefer an explicit per-app locked location if multiple packages appear in the args.
+        for (pkg in packages) {
+            if (pkg != MANAGER_APP_PACKAGE_NAME) {
+                val locked = PreferencesUtil.getLockedLocationForPackage(pkg)
+                if (locked != null) return SpoofTargetMatch(pkg, locked)
+            }
+        }
+        if (PreferencesUtil.getIsPlaying() != true) return null
+        return packages.firstOrNull { shouldSpoofPackage(it) }?.let { SpoofTargetMatch(it, null) }
     }
 
     // Name-based scope attribution for the system-level hooks: spoofs either every non-manager
@@ -425,15 +451,10 @@ class SystemServicesHooks(
         return null
     }
 
-    // Name-based attribution for pull/query style calls: only spoof while playing and when a target
-    // package can be recovered from the call arguments (caller identity, work source, request, etc.).
-    private fun shouldSpoofArgs(args: List<Any?>?): Boolean {
-        if (PreferencesUtil.getIsPlaying() != true) return false
-        return args?.asSequence()
-            ?.flatMap { collectPackageNames(it).asSequence() }
-            ?.distinct()
-            ?.any { shouldSpoofPackage(it) } == true
-    }
+    // Name-based attribution for pull/query style calls: spoof when any target package has a
+    // per-app locked location, or while global spoofing is active for a targeted package.
+    private fun shouldSpoofArgs(args: List<Any?>?): Boolean =
+        resolveSpoofTargetFromArgs(args) != null
 
     private fun collectPackageNames(value: Any?): Set<String> {
         return collectPackageNames(value, mutableSetOf(), 0)
