@@ -6,6 +6,7 @@ import com.noobexon.xposedfakelocation.data.DEFAULT_ACCURACY
 import com.noobexon.xposedfakelocation.data.DEFAULT_ALTITUDE
 import com.noobexon.xposedfakelocation.data.DEFAULT_ENABLE_BROADCAST_CONTROL
 import com.noobexon.xposedfakelocation.data.DEFAULT_ENABLE_SYSTEM_HOOKS
+import com.noobexon.xposedfakelocation.data.DEFAULT_SPOOF_ALL_APPS
 import com.noobexon.xposedfakelocation.data.DEFAULT_ENABLE_WIFI_IDENTITY
 import com.noobexon.xposedfakelocation.data.DEFAULT_GEOCODING_SERVER_URL
 import com.noobexon.xposedfakelocation.data.DEFAULT_HIDE_FAKE_LOCATION_TOAST
@@ -204,6 +205,7 @@ object SettingKeys {
     const val JOYSTICK_CONSTANT_MODE = "joystick_constant_mode"
     const val JOYSTICK_PRESET = "joystick_preset"
     const val SYSTEM_HOOKS = "system_hooks"
+    const val SPOOF_ALL_APPS = "spoof_all_apps"
     const val WIFI_IDENTITY = "wifi_identity"
     const val WIFI_SSID = "wifi_ssid"
     const val WIFI_BSSID = "wifi_bssid"
@@ -428,6 +430,7 @@ data class SettingsUiState(
     val hideFakeLocationToast: Boolean = DEFAULT_HIDE_FAKE_LOCATION_TOAST,
     val enableBroadcastControl: Boolean = DEFAULT_ENABLE_BROADCAST_CONTROL,
     val systemHooksEnabled: Boolean = DEFAULT_ENABLE_SYSTEM_HOOKS,
+    val spoofAllApps: Boolean = DEFAULT_SPOOF_ALL_APPS,
     // Wi-Fi identity
     val wifiIdentityEnabled: Boolean = DEFAULT_ENABLE_WIFI_IDENTITY,
     val wifiSsid: String = DEFAULT_WIFI_SSID,

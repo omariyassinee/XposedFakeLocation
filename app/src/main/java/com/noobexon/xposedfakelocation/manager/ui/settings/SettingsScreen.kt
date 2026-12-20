@@ -244,9 +244,12 @@ fun SettingsScreen(
         SettingsCategory.NOTIFICATIONS to listOf(
             SettingEntry.Switch(SettingKeys.HIDE_TOAST, R.string.setting_hide_toast_title, R.string.setting_hide_toast_description, uiState.hideFakeLocationToast, settingsViewModel::setHideFakeLocationToast)
         ),
-        SettingsCategory.SYSTEM_HOOKS to listOf(
-            SettingEntry.Switch(SettingKeys.SYSTEM_HOOKS, R.string.setting_system_hooks_title, R.string.setting_system_hooks_description, uiState.systemHooksEnabled, settingsViewModel::setEnableSystemHooks)
-        ),
+        SettingsCategory.SYSTEM_HOOKS to buildList {
+            add(SettingEntry.Switch(SettingKeys.SYSTEM_HOOKS, R.string.setting_system_hooks_title, R.string.setting_system_hooks_description, uiState.systemHooksEnabled, settingsViewModel::setEnableSystemHooks))
+            if (uiState.systemHooksEnabled) {
+                add(SettingEntry.Switch(SettingKeys.SPOOF_ALL_APPS, R.string.setting_spoof_all_apps_title, R.string.setting_spoof_all_apps_description, uiState.spoofAllApps, settingsViewModel::setSpoofAllApps))
+            }
+        },
         SettingsCategory.WIFI_IDENTITY to buildList {
             add(SettingEntry.Switch(SettingKeys.WIFI_IDENTITY, R.string.setting_wifi_identity_title, R.string.setting_wifi_identity_description, uiState.wifiIdentityEnabled, settingsViewModel::setEnableWifiIdentity))
             if (uiState.wifiIdentityEnabled) {

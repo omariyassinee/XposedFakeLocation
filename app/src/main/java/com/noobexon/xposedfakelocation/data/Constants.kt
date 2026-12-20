@@ -45,6 +45,7 @@ const val KEY_ENABLE_BROADCAST_CONTROL = "enable_broadcast_control"
 const val KEY_LANGUAGE_TAG = "language_tag"
 
 const val KEY_ENABLE_SYSTEM_HOOKS = "enable_system_hooks"
+const val KEY_SPOOF_ALL_APPS = "spoof_all_apps"
 const val KEY_ENABLE_WIFI_IDENTITY = "enable_wifi_identity"
 
 const val KEY_THEME_OPTION = "theme_option"
@@ -91,6 +92,7 @@ const val DEFAULT_ENABLE_BROADCAST_CONTROL = false
 const val DEFAULT_LANGUAGE_TAG = ""
 
 const val DEFAULT_ENABLE_SYSTEM_HOOKS = false
+const val DEFAULT_SPOOF_ALL_APPS = false
 const val DEFAULT_ENABLE_WIFI_IDENTITY = false
 
 const val DEFAULT_THEME_OPTION = ""

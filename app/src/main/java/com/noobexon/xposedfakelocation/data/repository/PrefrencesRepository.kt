@@ -12,6 +12,7 @@ import com.noobexon.xposedfakelocation.data.DEFAULT_ACCURACY
 import com.noobexon.xposedfakelocation.data.DEFAULT_ALTITUDE
 import com.noobexon.xposedfakelocation.data.DEFAULT_ENABLE_BROADCAST_CONTROL
 import com.noobexon.xposedfakelocation.data.DEFAULT_ENABLE_SYSTEM_HOOKS
+import com.noobexon.xposedfakelocation.data.DEFAULT_SPOOF_ALL_APPS
 import com.noobexon.xposedfakelocation.data.DEFAULT_ENABLE_WIFI_IDENTITY
 import com.noobexon.xposedfakelocation.data.DEFAULT_GEOCODING_SERVER_URL
 import com.noobexon.xposedfakelocation.data.DEFAULT_HIDE_FAKE_LOCATION_TOAST
@@ -42,6 +43,7 @@ import com.noobexon.xposedfakelocation.data.KEY_ACCURACY
 import com.noobexon.xposedfakelocation.data.KEY_ALTITUDE
 import com.noobexon.xposedfakelocation.data.KEY_ENABLE_BROADCAST_CONTROL
 import com.noobexon.xposedfakelocation.data.KEY_ENABLE_SYSTEM_HOOKS
+import com.noobexon.xposedfakelocation.data.KEY_SPOOF_ALL_APPS
 import com.noobexon.xposedfakelocation.data.KEY_ENABLE_WIFI_IDENTITY
 import com.noobexon.xposedfakelocation.data.KEY_FAVORITES
 import com.noobexon.xposedfakelocation.data.KEY_GEOCODING_SERVER_URL
@@ -354,6 +356,10 @@ class PreferencesRepository(context: Context) {
     fun getEnableSystemHooksFlow(): Flow<Boolean> = remoteFlow(KEY_ENABLE_SYSTEM_HOOKS, DEFAULT_ENABLE_SYSTEM_HOOKS) { it.getBoolean(KEY_ENABLE_SYSTEM_HOOKS, DEFAULT_ENABLE_SYSTEM_HOOKS) }
     suspend fun saveEnableSystemHooks(enabled: Boolean) = editRemote { putBoolean(KEY_ENABLE_SYSTEM_HOOKS, enabled) }
     fun getEnableSystemHooks(): Boolean = remotePrefs()?.getBoolean(KEY_ENABLE_SYSTEM_HOOKS, DEFAULT_ENABLE_SYSTEM_HOOKS) ?: DEFAULT_ENABLE_SYSTEM_HOOKS
+
+    fun getSpoofAllAppsFlow(): Flow<Boolean> = remoteFlow(KEY_SPOOF_ALL_APPS, DEFAULT_SPOOF_ALL_APPS) { it.getBoolean(KEY_SPOOF_ALL_APPS, DEFAULT_SPOOF_ALL_APPS) }
+    suspend fun saveSpoofAllApps(enabled: Boolean) = editRemote { putBoolean(KEY_SPOOF_ALL_APPS, enabled) }
+    fun getSpoofAllApps(): Boolean = remotePrefs()?.getBoolean(KEY_SPOOF_ALL_APPS, DEFAULT_SPOOF_ALL_APPS) ?: DEFAULT_SPOOF_ALL_APPS
     // endregion
 
     // region Enable Wi-Fi Identity Hooks (remote)

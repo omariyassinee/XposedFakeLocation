@@ -1,6 +1,8 @@
 package com.noobexon.xposedfakelocation.xposed.hooks
 
+import com.noobexon.xposedfakelocation.data.MANAGER_APP_PACKAGE_NAME
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,6 +70,25 @@ class SystemServicesHooksTest {
         )
 
         assertTrue(found.isEmpty())
+    }
+
+    @Test
+    fun shouldSpoofSystemPackageRespectsTargetAppsWhenSpoofAllDisabled() {
+        val targets = setOf("com.example.target")
+
+        assertTrue(SystemServicesHooks.shouldSpoofSystemPackage("com.example.target", targets, spoofAllApps = false))
+        assertFalse(SystemServicesHooks.shouldSpoofSystemPackage("com.example.other", targets, spoofAllApps = false))
+        assertFalse(SystemServicesHooks.shouldSpoofSystemPackage(MANAGER_APP_PACKAGE_NAME, targets, spoofAllApps = false))
+        assertFalse(SystemServicesHooks.shouldSpoofSystemPackage(null, targets, spoofAllApps = false))
+        assertFalse(SystemServicesHooks.shouldSpoofSystemPackage("", targets, spoofAllApps = false))
+    }
+
+    @Test
+    fun shouldSpoofSystemPackageSpoofsAnyNonManagerAppWhenSpoofAllEnabled() {
+        assertTrue(SystemServicesHooks.shouldSpoofSystemPackage("com.example.unscoped", emptySet(), spoofAllApps = true))
+        assertFalse(SystemServicesHooks.shouldSpoofSystemPackage(MANAGER_APP_PACKAGE_NAME, emptySet(), spoofAllApps = true))
+        assertFalse(SystemServicesHooks.shouldSpoofSystemPackage(null, emptySet(), spoofAllApps = true))
+        assertFalse(SystemServicesHooks.shouldSpoofSystemPackage("   ", emptySet(), spoofAllApps = true))
     }
 
     class EmptyOuterProvider

@@ -13,6 +13,7 @@ import com.noobexon.xposedfakelocation.data.KEY_WIFI_BSSID
 import com.noobexon.xposedfakelocation.data.KEY_WIFI_RSSI
 import com.noobexon.xposedfakelocation.data.KEY_WIFI_SSID
 import com.noobexon.xposedfakelocation.data.MAC_ADDRESS_REGEX
+import com.noobexon.xposedfakelocation.data.MANAGER_APP_PACKAGE_NAME
 import com.noobexon.xposedfakelocation.data.MAX_WIFI_RSSI
 import com.noobexon.xposedfakelocation.data.MIN_WIFI_RSSI
 import com.noobexon.xposedfakelocation.data.REMOTE_PREFS_GROUP
@@ -80,10 +81,12 @@ internal object WifiIdentityHookPolicy {
      */
     internal fun targetsSystemWifiCaller(
         args: List<Any?>?,
-        targetApps: Set<String>
+        targetApps: Set<String>,
+        spoofAllApps: Boolean = false
     ): Boolean {
         val callingPackage = args?.firstOrNull() as? String ?: return false
-        return callingPackage in targetApps
+        if (callingPackage == MANAGER_APP_PACKAGE_NAME) return false
+        return spoofAllApps || callingPackage in targetApps
     }
 
     private val gson = Gson()

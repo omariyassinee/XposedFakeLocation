@@ -11,6 +11,7 @@ import com.noobexon.xposedfakelocation.data.DEFAULT_MEAN_SEA_LEVEL_ACCURACY
 import com.noobexon.xposedfakelocation.data.DEFAULT_RANDOMIZE_RADIUS
 import com.noobexon.xposedfakelocation.data.DEFAULT_SPEED
 import com.noobexon.xposedfakelocation.data.DEFAULT_SPEED_ACCURACY
+import com.noobexon.xposedfakelocation.data.DEFAULT_SPOOF_ALL_APPS
 import com.noobexon.xposedfakelocation.data.DEFAULT_VERTICAL_ACCURACY
 import com.noobexon.xposedfakelocation.data.DEFAULT_WIFI_BSSID
 import com.noobexon.xposedfakelocation.data.DEFAULT_WIFI_RSSI
@@ -29,6 +30,7 @@ import com.noobexon.xposedfakelocation.data.KEY_MEAN_SEA_LEVEL_ACCURACY
 import com.noobexon.xposedfakelocation.data.KEY_RANDOMIZE_RADIUS
 import com.noobexon.xposedfakelocation.data.KEY_SPEED
 import com.noobexon.xposedfakelocation.data.KEY_SPEED_ACCURACY
+import com.noobexon.xposedfakelocation.data.KEY_SPOOF_ALL_APPS
 import com.noobexon.xposedfakelocation.data.KEY_TARGET_APPS
 import com.noobexon.xposedfakelocation.data.KEY_USE_ACCURACY
 import com.noobexon.xposedfakelocation.data.KEY_USE_ALTITUDE
@@ -116,6 +118,7 @@ object PreferencesUtil {
     fun getHideFakeLocationToast(): Boolean? = getPreference(KEY_HIDE_FAKE_LOCATION_TOAST)
     fun getJoystickState(): JoystickState? = getPreference(KEY_JOYSTICK_STATE)
     fun getEnableSystemHooks(): Boolean = preferences?.getBoolean(KEY_ENABLE_SYSTEM_HOOKS, false) ?: false
+    fun getSpoofAllApps(): Boolean = preferences?.getBoolean(KEY_SPOOF_ALL_APPS, DEFAULT_SPOOF_ALL_APPS) ?: DEFAULT_SPOOF_ALL_APPS
     fun getGnssOrbits(): String? = preferences?.getString(KEY_GNSS_ORBITS, null)
     fun getGnssOrbitsVersion(): Long = preferences?.getLong(KEY_GNSS_ORBITS_VERSION, 0L) ?: 0L
 

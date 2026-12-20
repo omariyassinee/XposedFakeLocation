@@ -7,6 +7,7 @@ import android.net.wifi.WifiInfo
 import android.os.Build
 import android.os.Parcelable
 import android.util.Log
+import com.noobexon.xposedfakelocation.data.MANAGER_APP_PACKAGE_NAME
 import com.noobexon.xposedfakelocation.xposed.utils.LocationUtil
 import com.noobexon.xposedfakelocation.xposed.utils.PreferencesUtil
 import dalvik.system.PathClassLoader
@@ -215,18 +216,24 @@ class SystemServicesHooks(
         return chain.proceed(newArgs)
     }
 
-    // Name-based scope attribution for the system-level hooks: a package is spoofed only when it is
-    // one of the manager-selected target apps (mirrored into the remote `target_apps` preference).
-    private fun shouldSpoofPackage(packageName: String?): Boolean {
-        if (packageName.isNullOrBlank()) return false
-        return PreferencesUtil.getTargetApps().contains(packageName)
-    }
+    // Name-based scope attribution for the system-level hooks: spoofs either every non-manager
+    // package (when `spoof_all_apps` is enabled) or only manager-selected target apps.
+    private fun shouldSpoofPackage(packageName: String?): Boolean =
+        shouldSpoofSystemPackage(
+            packageName = packageName,
+            targetApps = PreferencesUtil.getTargetApps(),
+            spoofAllApps = PreferencesUtil.getSpoofAllApps()
+        )
 
     /** Attributes the Binder call to a selected target package after the shared gate passes. */
     private fun shouldSpoofWifiArgs(
         args: List<Any?>?,
         targetApps: Set<String>
-    ): Boolean = WifiIdentityHookPolicy.targetsSystemWifiCaller(args, targetApps)
+    ): Boolean = WifiIdentityHookPolicy.targetsSystemWifiCaller(
+        args = args,
+        targetApps = targetApps,
+        spoofAllApps = PreferencesUtil.getSpoofAllApps()
+    )
 
     private fun hookGnssRegistration(classLoader: ClassLoader) {
         val serviceClasses = listOfNotNull(
@@ -619,6 +626,16 @@ class SystemServicesHooks(
             "LocationRegistration",
             "GetCurrentLocationListenerRegistration"
         )
+
+        internal fun shouldSpoofSystemPackage(
+            packageName: String?,
+            targetApps: Set<String>,
+            spoofAllApps: Boolean
+        ): Boolean {
+            if (packageName.isNullOrBlank()) return false
+            if (packageName == MANAGER_APP_PACKAGE_NAME) return false
+            return spoofAllApps || packageName in targetApps
+        }
 
         internal fun findAcceptLocationChangeClasses(
             providerClass: Class<*>,

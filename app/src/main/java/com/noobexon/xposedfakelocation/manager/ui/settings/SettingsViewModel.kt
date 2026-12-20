@@ -22,6 +22,7 @@ import com.noobexon.xposedfakelocation.data.DEFAULT_ACCURACY
 import com.noobexon.xposedfakelocation.data.DEFAULT_ALTITUDE
 import com.noobexon.xposedfakelocation.data.DEFAULT_ENABLE_BROADCAST_CONTROL
 import com.noobexon.xposedfakelocation.data.DEFAULT_ENABLE_SYSTEM_HOOKS
+import com.noobexon.xposedfakelocation.data.DEFAULT_SPOOF_ALL_APPS
 import com.noobexon.xposedfakelocation.data.DEFAULT_ENABLE_WIFI_IDENTITY
 import com.noobexon.xposedfakelocation.data.DEFAULT_GEOCODING_SERVER_URL
 import com.noobexon.xposedfakelocation.data.DEFAULT_HIDE_FAKE_LOCATION_TOAST
@@ -379,6 +380,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val enableSystemHooks: StateFlow<Boolean> = preferencesRepository.getEnableSystemHooksFlow()
         .stateIn(viewModelScope, SharingStarted.Eagerly, DEFAULT_ENABLE_SYSTEM_HOOKS)
 
+    private val _spoofAllApps = Preference(
+        DEFAULT_SPOOF_ALL_APPS,
+        preferencesRepository.getSpoofAllAppsFlow(),
+        preferencesRepository::saveSpoofAllApps
+    )
+
     private val _systemHooksEvents = Channel<SystemHooksEvent>(Channel.BUFFERED)
 
     /**
@@ -441,6 +448,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         .combine(_hideFakeLocationToast.state)   { s, v -> s.copy(hideFakeLocationToast = v) }
         .combine(_enableBroadcastControl.state)  { s, v -> s.copy(enableBroadcastControl = v) }
         .combine(enableSystemHooks)              { s, v -> s.copy(systemHooksEnabled = v) }
+        .combine(_spoofAllApps.state)            { s, v -> s.copy(spoofAllApps = v) }
         .combine(_enableWifiIdentity.state)      { s, v -> s.copy(wifiIdentityEnabled = v) }
         .combine(_wifiSsid.state)                { s, v -> s.copy(wifiSsid = v) }
         .combine(_wifiBssid.state)               { s, v -> s.copy(wifiBssid = v) }
@@ -712,6 +720,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         NumericSetting.entries.forEach(::resetNumeric)
         // Reset plain switches and Wi-Fi identity (enable flag + values).
         setHideFakeLocationToast(DEFAULT_HIDE_FAKE_LOCATION_TOAST)
+        setSpoofAllApps(DEFAULT_SPOOF_ALL_APPS)
         setEnableWifiIdentity(DEFAULT_ENABLE_WIFI_IDENTITY)
         resetWifiSsid()
         resetWifiBssid()
@@ -739,6 +748,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      *
      * @param enabled `true` to add the system scope; `false` to remove it.
      */
+    fun setSpoofAllApps(enabled: Boolean) = _spoofAllApps.set(enabled)
+
     fun setEnableSystemHooks(enabled: Boolean) {
         val service = App.service
         if (service == null) {
