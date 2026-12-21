@@ -10,6 +10,7 @@ import com.noobexon.xposedfakelocation.xposed.hooks.GnssNmeaApiHooks
 import com.noobexon.xposedfakelocation.xposed.hooks.GnssStatusApiHooks
 import com.noobexon.xposedfakelocation.xposed.hooks.LocationApiHooks
 import com.noobexon.xposedfakelocation.xposed.hooks.LocationManagerApiHooks
+import com.noobexon.xposedfakelocation.xposed.hooks.MicroGLocationHooks
 import com.noobexon.xposedfakelocation.xposed.hooks.PhoneServicesHooks
 import com.noobexon.xposedfakelocation.xposed.hooks.SystemServicesHooks
 import com.noobexon.xposedfakelocation.xposed.utils.LocationUtil
@@ -68,7 +69,9 @@ class ModuleEntry : XposedModule() {
         if (!param.isFirstPackage) return // Run per-package setup only once.
 
         if (param.packageName == "com.android.phone") {
-            initPhoneServiceHooks(param.classLoader) 
+            initPhoneServiceHooks(param.classLoader)
+        } else if (param.packageName == "com.google.android.gms" && MicroGLocationHooks(this, param.classLoader).init()) {
+            log(Log.INFO, TAG, "Using microG per-client location hooks for com.google.android.gms")
         } else {
             initHooks(param.classLoader, param.packageName)
 
